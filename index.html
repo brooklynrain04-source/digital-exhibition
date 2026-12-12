@@ -46,7 +46,6 @@ button.play{border:0}
 #film::backdrop{background:rgba(0,0,0,.82)}
 #film video{display:block;height:min(88vh,calc(94vw*16/9));aspect-ratio:9/16;background:#000}
 #film button{position:absolute;top:12px;right:12px;z-index:1;background:rgba(20,19,18,.85)}
-.script{border-top:1px solid var(--line);padding-top:16px;margin-top:4px}
 .items{display:grid;gap:8px;margin:0 0 18px}
 .items button{text-align:left;border-radius:10px;white-space:normal;line-height:1.25;padding:8px 14px}
 .items b{display:block;color:var(--dim);font:500 13px/1.2 "Archivo Narrow",sans-serif;margin:4px 0 0}
@@ -93,7 +92,7 @@ const MODS=[
  {id:'module-c',short:'Module C',title:'Glitch, Noise, and the Uncanny',y:[-23.62,-21.88],z:[4.55,7.56],
   script:true,text:`<p>For Module C, we experimented with how AI can construct false videos, edit existing videos to resemble a glitch effect, or actually deconstruct the video's files to create a true glitch.</p><p>I wanted to create a game that demonstrates how these different types of videos can be identified when compared side by side, while also creating a more interactive and engaging learning experience.</p>`},
  {id:'module-b',short:'Module B',title:'Reading Big Data at the Human Scale',y:[-21.62,-17.4],z:[3.7,7.56],fixed:{y:[-21.7,-17.45],z:[3.6,7.62]},
-  script:true,text:`<p>For Module B, we learned how AI can utilize different data sources, such as APIs, and integrate them into websites. We then partnered up, linked our two API sources, and created an interactive digital gallery.</p><p>For my final exhibition, I wanted to bring this digital gallery to life. In doing so, I connected the website to two different light bulbs, one representing the alcohol strength of the drink and the other representing its color. I also incorporated a fan that would turn on and off depending on whether the drink contained any carbonated ingredients.</p><p>Through this module, we learned a lot about AI vibe coding and the potential it has when working with what, to me, was essentially a foreign language. It really opened my eyes to how we can utilize AI to create things like interactive websites and digital environments without having an extensive background in coding.</p><button class="play" data-film>Watch the demo</button><p class="hint">Or click the laptop.</p><a class="play" href="https://brooklynrain04-source.github.io/drink-atlas/" target="_blank" rel="noopener">Open Drink Atlas</a><p class="hint">Opens in a new tab.</p>`},
+  script:true,text:`<p>For Module B, we learned how AI can utilize different data sources, such as APIs, and integrate them into websites. We then partnered up, linked our two API sources, and created an interactive digital gallery.</p><p>For my final exhibition, I wanted to bring this digital gallery to life. In doing so, I connected the website to two different light bulbs, one representing the alcohol strength of the drink and the other representing its color. I also incorporated a fan that would turn on and off depending on whether the drink contained any carbonated ingredients.</p><p>Through this module, we learned a lot about AI vibe coding and the potential it has when working with what, to me, was essentially a foreign language. It really opened my eyes to how we can utilize AI to create things like interactive websites and digital environments without having an extensive background in coding.</p><button class="play" data-film>Watch the demo</button><a class="play" href="https://brooklynrain04-source.github.io/drink-atlas/" target="_blank" rel="noopener">Open Drink Atlas</a>`},
  {id:'module-a',short:'Module A',title:'AI as a Design Accelerator',y:[-29.62,-27.9],z:[1.9,4.56],flip:true,
   script:true,text:`<p>For Module A, we really learned how AI can serve as a design accelerator. Through this process, I wanted to create a flip booklet that took you from start to finish, demonstrating how we utilized AI throughout our design process.</p><p>We were first given a location, and by inputting different data into the API, we were able to generate a section view of a building. After gathering some inspiration images and refining my prompt, I then created an interior perspective.</p><p>From there, we selected a specific portion of our space that we could redesign with our own personal flair and aesthetics. With these newly produced images, we were able to take it a step further and generate closer, more detailed shots of our renderings.</p><p>It was really fascinating to see how, through refining our prompts and creating quick sketches over existing images, AI could produce such high-quality renderings while still allowing us to maintain control over our own design intentions.</p>`},
  {id:'core-module-2',short:'Core Module 2',title:'Narrative Intelligence and the Client Mindset',y:[-27.62,-21.9],z:[1.9,4.56],
@@ -104,9 +103,9 @@ const MODS=[
 ];
 // Core Module 1: the 3 big images and the photo categories, each opens on click
 const ITEMS=[
- {id:'genealogy-map',poster:'Poster_IMAGE_GENEALOGY_MAP',title:'Image genealogy map',text:'<p>The first map of ideas behind the image.</p>'},
- {id:'final-image',poster:'Poster_THE_FINAL_IMAGE_GENEALOGY_REFINED_IMAGE',title:'Final refined image',text:'<p>The finished image at the end of the genealogy.</p>'},
- {id:'construction',poster:'Poster_IMAGE_GENEALOGY_CONSTRUCTION',title:'Image construction',text:'<p>The same image with notes on how it is put together.</p>'},
+ {id:'genealogy-map',poster:'Poster_IMAGE_GENEALOGY_MAP',title:'Image genealogy map',text:''},
+ {id:'final-image',poster:'Poster_THE_FINAL_IMAGE_GENEALOGY_REFINED_IMAGE',title:'Final refined image',text:''},
+ {id:'construction',poster:'Poster_IMAGE_GENEALOGY_CONSTRUCTION',title:'Image construction',text:''},
  {id:'roma-individual',group:1,title:'Roma Individual'},
  {id:'roma-family',group:2,title:'Roma Family'},
  {id:'roma-kitchen',group:3,title:'Roma Kitchen'},
@@ -127,17 +126,17 @@ const FILM=/^(localhost|127\.0\.0\.1|[\w-]+\.github\.io)$/.test(location.hostnam
 const GAME='https://brooklynrain04-source.github.io/glitch-game/';
 // px: area on the poster [left, top, right, bottom]; img: sharp print for that area; near: objects that come forward with it; pad: space around it in feet
 ITEMS.push(
- {mod:'module-c',id:'ipad-and-game',title:'iPad and GG: Glitch Game',on:'c',px:[20,870,1110,1485],img:'c-game',near:IPAD,pad:.12,text:'<p>Play the game on the iPad. The six steps beside it explain how: watch two videos, then tap the one you think is real and the one you think is fake.</p><a class="play" href="'+GAME+'" target="_blank" rel="noopener">Play the game</a><p class="hint">Or click the iPad. The game opens in a new tab.</p>'},
- {mod:'module-c',id:'real-and-fake',title:'Real and fake, side by side',on:'c',px:[30,215,1105,775],img:'c-sets',near:IPAD,pad:.05,text:'<p>Four sets of frames: real glitch, real video, fake glitch and fake video.</p>'},
- {mod:'module-c',id:'definitions',title:'Definitions',objects:/^GlitchLabel_/,pad:.06,text:'<p>What each of the four terms means.</p>'},
- {mod:'module-b',id:'bulb-1',title:'Bulb 1: Drink Strength',on:'b',px:[35,50,300,450],img:'b-bulb-1',near:BULBS,pad:.4,text:'<p>This bulb shows how strong the drink is.</p>'},
- {mod:'module-b',id:'bulb-2',title:'Bulb 2: Drink Color',on:'b',px:[1500,240,1765,700],img:'b-bulb-2',near:BULBS,pad:.4,text:'<p>This bulb takes on the color of the drink.</p>'},
- {mod:'module-b',id:'fan-1',title:'Fan 1: Carbonated Ingredients',on:'b',px:[60,715,600,965],img:'b-fan',near:BULBS,pad:.35,text:'<p>The fan responds to the carbonated ingredients in the drink.</p>'},
- {mod:'module-b',id:'room',title:'The room',on:'b',px:[410,90,1540,905],img:'b-room',near:BULBS,pad:.06,text:'<p>The bar as a room you can read. Each label names what is in the room and the data behind it: the heat pump, the humidifiers, the lights and the fans.</p>'},
- {mod:'module-b',id:'workflow',title:'Workflow',on:'b',px:[1175,745,1755,975],img:'b-workflow',near:BULBS,pad:.2,text:'<p>How the data moves: from the API through Python to the website, the Govee bulbs, and Grasshopper and Rhino.</p>'},
- {mod:'module-a',id:'flip-book',title:'Flip book',on:'a',area:{y:[-29.14,-27.98],z:[3.37,4.22]},view:{y:[-29.62,-27.9],z:[3.28,4.3]},near:FLIP,lift:.3,flip:true,text:'<p class="hint">Click the right side to go forward and the left side to go back, or drag a page across.</p>'},
- {mod:'module-a',id:'poster',title:'Set, Sprint, Takeoff, Landing',on:'a',px:[0,0,964,1500],img:'a-poster',near:FLIP,pad:.04,text:'<p>The design process as a flight, from getting set to landing.</p>'},
- {mod:'core-module-2',id:'photos',title:'Photos A, B and C',on:'m2',px:[22,66,436,446],img:'m2-photos',pad:.04,lift:.04,text:'<p class="hint">Click a photo to see it up close.</p>'},
+ {mod:'module-c',id:'ipad-and-game',title:'iPad and GG: Glitch Game',on:'c',px:[20,870,1110,1485],img:'c-game',near:IPAD,pad:.12,text:'<a class="play" href="'+GAME+'" target="_blank" rel="noopener">Play the game</a>'},
+ {mod:'module-c',id:'real-and-fake',title:'Real and fake, side by side',on:'c',px:[30,215,1105,775],img:'c-sets',near:IPAD,pad:.05,text:''},
+ {mod:'module-c',id:'definitions',title:'Definitions',objects:/^GlitchLabel_/,pad:.06,text:''},
+ {mod:'module-b',id:'bulb-1',title:'Bulb 1: Drink Strength',on:'b',px:[35,50,300,450],img:'b-bulb-1',near:BULBS,pad:.4,text:''},
+ {mod:'module-b',id:'bulb-2',title:'Bulb 2: Drink Color',on:'b',px:[1500,240,1765,700],img:'b-bulb-2',near:BULBS,pad:.4,text:''},
+ {mod:'module-b',id:'fan-1',title:'Fan 1: Carbonated Ingredients',on:'b',px:[60,715,600,965],img:'b-fan',near:BULBS,pad:.35,text:''},
+ {mod:'module-b',id:'room',title:'The room',on:'b',px:[410,90,1540,905],img:'b-room',near:BULBS,pad:.06,text:''},
+ {mod:'module-b',id:'workflow',title:'Workflow',on:'b',px:[1175,745,1755,975],img:'b-workflow',near:BULBS,pad:.2,text:''},
+ {mod:'module-a',id:'flip-book',title:'Flip book',on:'a',area:{y:[-29.14,-27.98],z:[3.37,4.22]},view:{y:[-29.62,-27.9],z:[3.28,4.3]},near:FLIP,lift:.3,flip:true,text:''},
+ {mod:'module-a',id:'poster',title:'Set, Sprint, Takeoff, Landing',on:'a',px:[0,0,964,1500],img:'a-poster',near:FLIP,pad:.04,text:''},
+ {mod:'core-module-2',id:'photos',title:'Photos A, B and C',on:'m2',px:[22,66,436,446],img:'m2-photos',pad:.04,lift:.04,text:''},
  {mod:'core-module-2',parent:'photos',id:'photo-a',title:'Photo A',on:'m2',px:[185,85,365,178],img:'m2-a',pad:.05,lift:.05,text:''},
  {mod:'core-module-2',parent:'photos',id:'photo-b',title:'Photo B',on:'m2',px:[160,210,340,303],img:'m2-b',pad:.05,lift:.05,text:''},
  {mod:'core-module-2',parent:'photos',id:'photo-c',title:'Photo C',on:'m2',px:[238,336,418,429],img:'m2-c',pad:.05,lift:.05,text:''},
@@ -151,7 +150,7 @@ const pxRect=o=>{const p=POSTERS[o.on],[x0,y0,x1,y1]=o.px;return {y:[p.y+x0*p.s,
 for(const i of ITEMS){i.m=MODS.find(m=>m.id===(i.mod||'core-module-1'));i.objs=[];i.photos=[];i.path=i.m.id+'/'+i.id;
 
  i.kids=i.mod?ITEMS.filter(k=>k.mod===i.mod&&k.parent===i.id):[];i.up=i.parent?ITEMS.find(k=>k.mod===i.mod&&k.id===i.parent):null;
- if(i.group)i.text='<p>Six AI-generated images for this question. Click any photo to see it up close.</p>';}
+ }
 let DIR=new THREE.Vector3(-Math.cos(0.1745),-Math.sin(0.1745),0);
 let FULL={y:[-29.9,-17.3],z:[0.5,7.9]};
 // Blender camera names for each module; their framing replaces the fallback areas once the model loads
@@ -384,8 +383,8 @@ function show(m,i,p){
  if(i){
   const n=i.photos.length;
   body.innerHTML=`<p class="k">${m.short}</p><h2>${i.title}</h2>`+
-   (p?`<div class="step"><button data-go="${i.path}">Show all ${n} photos</button></div><div class="flip"><button data-go="${i.path}/${(p+n-2)%n+1}">Previous</button><span>Photo ${p} of ${n}</span><button data-go="${i.path}/${p%n+1}">Next</button></div><p>Made with ${['ChatGPT','Midjourney','Krea'][Math.floor((p-1)/2)]}.</p>${script}`
-     :`<div class="step"><button data-go="${i.up?i.up.path:m.id}">Back to ${i.up?i.up.title:m.short}</button></div>${i.flip?flipBar:''}${i.text}${i.kids.length?`<div class="items">${i.kids.map(k=>`<button data-go="${k.path}">${k.title}</button>`).join('')}</div>`:''}${script}${keys}`);
+   (p?`<div class="step"><button data-go="${i.path}">Show all ${n} photos</button></div><div class="flip"><button data-go="${i.path}/${(p+n-2)%n+1}">Previous</button><span>Photo ${p} of ${n}</span><button data-go="${i.path}/${p%n+1}">Next</button></div>${script}`
+     :`<div class="step"><button data-go="${i.up?i.up.path:m.id}">Back to ${i.up?i.up.title:m.short}</button></div>${i.flip?flipBar:''}${i.text||''}${i.kids.length?`<div class="items">${i.kids.map(k=>`<button data-go="${k.path}">${k.title}</button>`).join('')}</div>`:''}${script}${keys}`);
   panel.classList.add('open');back.hidden=false;
  }else if(m){
   const mine=ITEMS.filter(x=>x.m===m&&x.view&&!x.up);
