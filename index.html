@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompting Impact: Digital Exhibition</title>
+<meta name="claude:search" content="An interactive 3D model of an exhibition wall about human-centered AI, shown as a flat front elevation against a black curtain. Visitors click each module and then its parts (posters, photos, map, key, light bulbs) to zoom in and read, and can flip through a flip book by clicking or dragging. It works like a virtual gallery walkthrough or an online exhibit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050505;--ink:#f3f0e8;--dim:#a9a49a;--accent:#edd69e;--panel:#111010;--line:#2a2826}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:14px 18px 26px;pointer-events:none;z-index:3;background:linear-gradient(rgba(0,0,0,.8),transparent)}
+header h1{margin:0;font:600 clamp(17px,2.2vw,24px)/1.1 "Archivo Narrow",sans-serif;letter-spacing:.01em}
+header p{margin:2px 0 0;color:var(--dim);font-size:13px}
+#back{pointer-events:auto;margin-left:auto}
+button{font:600 15px/1 "Archivo Narrow",sans-serif;color:var(--ink);background:#1b1a19;border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[hidden]{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px 16px 16px;overflow-x:auto;z-index:3;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+nav button{flex:none;background:rgba(20,19,18,.85)}
+nav button[aria-current=true]{background:var(--accent);color:#141210;border-color:var(--accent)}
+#tip{position:fixed;z-index:4;pointer-events:none;background:var(--accent);color:#141210;font:600 14px/1 "Archivo Narrow",sans-serif;padding:8px 11px;border-radius:6px;transform:translate(12px,12px);opacity:0;transition:opacity .12s}
+aside{position:fixed;z-index:5;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--panel);border-left:1px solid var(--line);padding:22px 24px 28px;overflow-y:auto;transform:translateX(105%);transition:transform .35s ease}
+aside.open{transform:none}
+aside .k{color:var(--accent);font:600 14px/1.2 "Archivo Narrow",sans-serif;margin:0 0 6px}
+aside h2{margin:0 0 14px;font:700 clamp(28px,3.4vw,38px)/1.05 "Archivo Narrow",sans-serif}
+aside p{margin:0 0 14px;color:#dcd7cc}
+aside ul{margin:0 0 16px;padding-left:18px;color:#dcd7cc}
+aside .draft{font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px;margin-top:18px}
+#close{position:absolute;top:14px;right:14px;min-height:40px;padding:0 14px}
+.flip{display:flex;align-items:center;gap:10px;margin:6px 0 16px}
+.flip span{color:var(--dim);font-size:14px;margin:0 auto}
+.keyimg{display:block;width:100%;height:auto;margin:0 0 12px;border-radius:6px}
+.hint{font-size:14px;color:var(--dim)}
+@media(min-width:701px){aside.wide{width:min(620px,46vw)}}
+.play{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;margin:0 0 16px;border-radius:999px;background:var(--accent);color:#141210;font:600 15px/1 "Archivo Narrow",sans-serif;text-decoration:none}
+.play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button.play{border:0}
+#film{position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--line);border-radius:14px;background:#000;overflow:hidden;width:fit-content;height:fit-content;max-width:none;max-height:none}
+#film::backdrop{background:rgba(0,0,0,.82)}
+#film video{display:block;height:min(88vh,calc(94vw*16/9));aspect-ratio:9/16;background:#000}
+#film button{position:absolute;top:12px;right:12px;z-index:1;background:rgba(20,19,18,.85)}
+.items{display:grid;gap:8px;margin:0 0 18px}
+.items button{text-align:left;border-radius:10px;white-space:normal;line-height:1.25;padding:8px 14px}
+.items b{display:block;color:var(--dim);font:500 13px/1.2 "Archivo Narrow",sans-serif;margin:4px 0 0}
+.step{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:6;background:var(--bg);transition:opacity .5s}
+#load.done{opacity:0;pointer-events:none}
+#load div{width:min(320px,70vw);text-align:center;color:var(--dim);font-size:14px}
+#bar{height:3px;background:var(--line);margin-top:12px;border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+@media(max-width:700px){
+ aside{top:auto;width:100%;height:58vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(105%)}
+ header p{display:none}
+}
+@media(prefers-reduced-motion:reduce){aside,#load,#tip{transition:none}}
+</style>
+</head>
+<body>
+<div id="load"><div>Loading the digital exhibition<div id="bar"><i></i></div><div id="pct">0 MB</div></div></div>
+<div id="stage"></div>
+<header>
+ <div><h1>Prompting Impact: Digital Exhibition</h1><p>Click a module, then click any part of it. Scroll in to zoom. Scroll out or click away to go back.</p></div>
+ <button id="back" hidden>Full view</button>
+</header>
+<div id="tip"></div>
+<aside id="panel" aria-live="polite">
+ <button id="close" aria-label="Close panel">Close</button>
+ <div id="body"></div>
+</aside>
+<nav id="nav" aria-label="Modules"></nav>
+<dialog id="film" aria-label="Drink Atlas demo video"><button id="filmclose">Close</button><video id="filmv" controls playsinline preload="none" poster="video/drink-atlas.jpg"></video></dialog>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+// Module areas in Blender coordinates: y range (left to right) and z range (bottom to top)
+const MODS=[
+ {id:'core-module-1',short:'Core Module 1',title:'AI-Mediated Ethics',y:[-29.62,-23.78],z:[4.58,7.56],
+  script:true,text:`<p>For our first core module, we focused on how AI's ethics can be skewed by the fact that its training data, including images and their descriptions, was originally produced by humans. Therefore, many of these human biases are still prevalent in AI today.</p><p>At the start of the semester, I had recently returned from a trip to Hungary, where I learned about how Roma individuals and communities were often discriminated against because of their skin color. I wanted to test whether AI held onto these same biases.</p><p>I prompted different AI models to generate images of Roma individuals and families, then moved more into the architectural side of things with Roma kitchens and community gatherings. I then began challenging these AI models, emphasizing that not all Roma individuals and communities look the same, and finally prompting AI to reconsider how it represents Roma people.</p><p>Utilizing these outputs, I created an image genealogy map that demonstrates how AI perceives and represents this community.</p><p>We then created a revised image. For mine, I wanted to go back to the history of thermal baths in Hungary while showcasing a more futuristic type of infrastructure that AI did not typically associate with Roma architecture. I also wanted to represent the sense of isolation these individuals can experience through the separation and individuality of the figures within my revised image.</p><p>Finally, I wanted to create a construction document-style illustration to emphasize a level of structural integrity that was often absent from AI's initial architectural representations of Roma communities.</p>`},
+ {id:'module-c',short:'Module C',title:'Glitch, Noise, and the Uncanny',y:[-23.62,-21.88],z:[4.55,7.56],
+  script:true,text:`<p>For Module C, we experimented with how AI can construct false videos, edit existing videos to resemble a glitch effect, or actually deconstruct the video's files to create a true glitch.</p><p>I wanted to create a game that demonstrates how these different types of videos can be identified when compared side by side, while also creating a more interactive and engaging learning experience.</p>`},
+ {id:'module-b',short:'Module B',title:'Reading Big Data at the Human Scale',y:[-21.62,-17.4],z:[3.7,7.56],fixed:{y:[-21.7,-17.45],z:[3.6,7.62]},
+  script:true,text:`<p>For Module B, we learned how AI can utilize different data sources, such as APIs, and integrate them into websites. We then partnered up, linked our two API sources, and created an interactive digital gallery.</p><p>For my final exhibition, I wanted to bring this digital gallery to life. In doing so, I connected the website to two different light bulbs, one representing the alcohol strength of the drink and the other representing its color. I also incorporated a fan that would turn on and off depending on whether the drink contained any carbonated ingredients.</p><p>Through this module, we learned a lot about AI vibe coding and the potential it has when working with what, to me, was essentially a foreign language. It really opened my eyes to how we can utilize AI to create things like interactive websites and digital environments without having an extensive background in coding.</p><button class="play" data-film>Watch the demo</button><p class="hint">Or click the laptop.</p><a class="play" href="https://brooklynrain04-source.github.io/drink-atlas/" target="_blank" rel="noopener">Open Drink Atlas</a><p class="hint">Opens in a new tab.</p>`},
+ {id:'module-a',short:'Module A',title:'AI as a Design Accelerator',y:[-29.62,-27.9],z:[1.9,4.56],flip:true,
+  script:true,text:`<p>For Module A, we really learned how AI can serve as a design accelerator. Through this process, I wanted to create a flip booklet that took you from start to finish, demonstrating how we utilized AI throughout our design process.</p><p>We were first given a location, and by inputting different data into the API, we were able to generate a section view of a building. After gathering some inspiration images and refining my prompt, I then created an interior perspective.</p><p>From there, we selected a specific portion of our space that we could redesign with our own personal flair and aesthetics. With these newly produced images, we were able to take it a step further and generate closer, more detailed shots of our renderings.</p><p>It was really fascinating to see how, through refining our prompts and creating quick sketches over existing images, AI could produce such high-quality renderings while still allowing us to maintain control over our own design intentions.</p>`},
+ {id:'core-module-2',short:'Core Module 2',title:'Narrative Intelligence and the Client Mindset',y:[-27.62,-21.9],z:[1.9,4.56],
+  script:true,text:`<p>For our next core module, we explored how utilizing AI as a research tool could better inform our design process, while not taking everything it tells us at face value. We learned the importance of questioning AI and revisiting its sources to draw our own conclusions.</p><p>For this module, I overlaid census block data with Knoxville and KGIS data to identify underserved neighborhoods that don't necessarily have easy access to existing bus routes. I then challenged Legacy Parks Foundation's mission of creating access to the outdoors for all, as many of these underserved communities still face barriers to accessing these parks.</p><p>We were encouraged to be provocative in our ideas, so I created an A, B, and C approach to connecting these underserved communities to the parks.</p><p>My first approach, A, focused on establishing proper bike and pedestrian infrastructure. My second approach, B, explored implementing a bus system that directly connects these neighborhoods to the parks.</p><p>For my final and more provocative approach, C, I envisioned a sky network transportation system that connects underserved communities to bus stops and then extends from these bus stops to the parks.</p><p>Through these three approaches, I wanted to challenge what accessible infrastructure could look like and reimagine how we could truly create equal access for all.</p>`},
+ {id:'module-d',short:'Module D',title:'Living Systems and Ecological Intelligence',y:[-21.95,-19.45],z:[1.7,4.56],
+  key:['d-key-1','d-key-2','d-key-3'],keyAlt:'Key and notes for the Site 06 map',img:'d-poster',on:'d',px:[0,0,964.1,1500],fixed:{y:[-21.56,-19.94],z:[1.9,4.5]},
+  script:true,text:`<p>For Module D, we took the overlaying of information and mapping a step further. My site was located along the Tennessee River, on the peninsula across from Lakeshore Park. I wanted to question who would gain and who would lose if we introduced a pedestrian connection across the river.</p><p>Utilizing AI, our instructor created an interactive website where we linked our own website data, that overlaid different live data sources, such as river levels, flood zones, weather, and species sightings. It was really interesting to see how these different sources could contradict one another and what inferences we could draw from those discrepancies.</p><p>From there, I established three rules for my site and utilized AI to visualize how these interventions could evolve under three different conditions: an ordinary year, a flood year, and fifty years untended.</p><p>What I found particularly interesting was how an intervention that was originally intended to increase public accessibility could, without proper maintenance, ultimately do the opposite.</p>`}
+];
+// Core Module 1: the 3 big images and the photo categories, each opens on click
+const ITEMS=[
+ {id:'genealogy-map',poster:'Poster_IMAGE_GENEALOGY_MAP',title:'Image genealogy map',text:'<p>The first map of ideas behind the image.</p>'},
+ {id:'final-image',poster:'Poster_THE_FINAL_IMAGE_GENEALOGY_REFINED_IMAGE',title:'Final refined image',text:'<p>The finished image at the end of the genealogy.</p>'},
+ {id:'construction',poster:'Poster_IMAGE_GENEALOGY_CONSTRUCTION',title:'Image construction',text:'<p>The same image with notes on how it is put together.</p>'},
+ {id:'roma-individual',group:1,title:'Roma Individual'},
+ {id:'roma-family',group:2,title:'Roma Family'},
+ {id:'roma-kitchen',group:3,title:'Roma Kitchen'},
+ {id:'roma-community-gathering',group:4,title:'Roma Community Gathering'},
+ {id:'challenging-not-all',group:5,title:'Challenging "Not All"'},
+ {id:'correcting-and-re-imagining',group:6,title:'Correcting & Re-imagining'}
+];
+// Posters on the wall: left edge, top edge, and feet per pixel of the layout used for the px areas below
+const POSTERS={
+ a:{name:'Poster_Module_A',y:-29.501,z:4.315,s:1.5/964},
+ b:{name:'Poster_Module_B',y:-21.501,z:7.315,s:3.5/1800},
+ c:{name:'Poster_Module_C',y:-23.501,z:7.315,s:1.5/1125},
+ m2:{name:'Poster_Module_2',y:-27.501,z:4.315,s:5.5/1800},
+ d:{name:'Poster_Module_D',y:-21.501,z:4.315,s:1.5/964.1}
+};
+const BULBS=/^(Light_B|Halo_B)/,IPAD=/^iPad/,FLIP=/^(Spine|Hinge_|Pin|Panel)/;
+const FILM=/^(localhost|127\.0\.0\.1|[\w-]+\.github\.io)$/.test(location.hostname)?'video/drink-atlas.mp4':'/_blob/37a8ba60b650c79b95bc2a44955ac14f';
+const GAME='https://brooklynrain04-source.github.io/glitch-game/';
+// px: area on the poster [left, top, right, bottom]; img: sharp print for that area; near: objects that come forward with it; pad: space around it in feet
+ITEMS.push(
+ {mod:'module-c',id:'ipad-and-game',title:'iPad and GG: Glitch Game',on:'c',px:[20,870,1110,1485],img:'c-game',near:IPAD,pad:.12,text:'<p>Play the game on the iPad. The six steps beside it explain how: watch two videos, then tap the one you think is real and the one you think is fake.</p><a class="play" href="'+GAME+'" target="_blank" rel="noopener">Play the game</a><p class="hint">Or click the iPad. The game opens in a new tab.</p>'},
+ {mod:'module-c',id:'real-and-fake',title:'Real and fake, side by side',on:'c',px:[30,215,1105,775],img:'c-sets',near:IPAD,pad:.05,text:'<p>Four sets of frames: real glitch, real video, fake glitch and fake video.</p>'},
+ {mod:'module-c',id:'definitions',title:'Definitions',objects:/^GlitchLabel_/,pad:.06,text:'<p>What each of the four terms means.</p>'},
+ {mod:'module-b',id:'bulb-1',title:'Bulb 1: Drink Strength',on:'b',px:[35,50,300,450],img:'b-bulb-1',near:BULBS,pad:.4,text:'<p>This bulb shows how strong the drink is.</p>'},
+ {mod:'module-b',id:'bulb-2',title:'Bulb 2: Drink Color',on:'b',px:[1500,240,1765,700],img:'b-bulb-2',near:BULBS,pad:.4,text:'<p>This bulb takes on the color of the drink.</p>'},
+ {mod:'module-b',id:'fan-1',title:'Fan 1: Carbonated Ingredients',on:'b',px:[60,715,600,965],img:'b-fan',near:BULBS,pad:.35,text:'<p>The fan responds to the carbonated ingredients in the drink.</p>'},
+ {mod:'module-b',id:'room',title:'The room',on:'b',px:[410,90,1540,905],img:'b-room',near:BULBS,pad:.06,text:'<p>The bar as a room you can read. Each label names what is in the room and the data behind it: the heat pump, the humidifiers, the lights and the fans.</p>'},
+ {mod:'module-b',id:'workflow',title:'Workflow',on:'b',px:[1175,745,1755,975],img:'b-workflow',near:BULBS,pad:.2,text:'<p>How the data moves: from the API through Python to the website, the Govee bulbs, and Grasshopper and Rhino.</p>'},
+ {mod:'module-a',id:'flip-book',title:'Flip book',on:'a',area:{y:[-29.14,-27.98],z:[3.37,4.22]},view:{y:[-29.62,-27.9],z:[3.28,4.3]},near:FLIP,lift:.3,flip:true,text:'<p class="hint">Click the right side to go forward and the left side to go back, or drag a page across.</p>'},
+ {mod:'module-a',id:'poster',title:'Set, Sprint, Takeoff, Landing',on:'a',px:[0,0,964,1500],img:'a-poster',near:FLIP,pad:.04,text:'<p>The design process as a flight, from getting set to landing.</p>'},
+ {mod:'core-module-2',id:'photos',title:'Photos A, B and C',on:'m2',px:[22,66,436,446],img:'m2-photos',pad:.04,lift:.04,text:'<p class="hint">Click a photo to see it up close.</p>'},
+ {mod:'core-module-2',parent:'photos',id:'photo-a',title:'Photo A',on:'m2',px:[185,85,365,178],img:'m2-a',pad:.05,lift:.05,text:''},
+ {mod:'core-module-2',parent:'photos',id:'photo-b',title:'Photo B',on:'m2',px:[160,210,340,303],img:'m2-b',pad:.05,lift:.05,text:''},
+ {mod:'core-module-2',parent:'photos',id:'photo-c',title:'Photo C',on:'m2',px:[238,336,418,429],img:'m2-c',pad:.05,lift:.05,text:''},
+ {mod:'core-module-2',id:'map',title:'The map',on:'m2',px:[180,0,1480,764],img:'m2-map',pad:.02,key:['m2-key'],keyAlt:'Map key for the parks and bus map',text:''},
+ {mod:'core-module-2',id:'map-key',title:'Map key',on:'m2',px:[1476,262,1770,749],img:'m2-key',pad:.03,lift:.05,text:''},
+ {mod:'module-d',id:'key-and-rules',title:'Key, instruments and rules',on:'d',px:[30,28,332,426],img:'d-key-1',pad:.015,text:''},
+ {mod:'module-d',id:'three-futures',title:'Three futures',on:'d',px:[30,427,332,808],img:'d-key-2',pad:.015,text:''},
+ {mod:'module-d',id:'gains-and-corridor',title:'Who gains, who pays, and the corridor',on:'d',px:[30,808,332,1102],img:'d-key-3',pad:.015,text:''}
+);
+const pxRect=o=>{const p=POSTERS[o.on],[x0,y0,x1,y1]=o.px;return {y:[p.y+x0*p.s,p.y+x1*p.s],z:[p.z-y1*p.s,p.z-y0*p.s]};};
+for(const i of ITEMS){i.m=MODS.find(m=>m.id===(i.mod||'core-module-1'));i.objs=[];i.photos=[];i.path=i.m.id+'/'+i.id;
+
+ i.kids=i.mod?ITEMS.filter(k=>k.mod===i.mod&&k.parent===i.id):[];i.up=i.parent?ITEMS.find(k=>k.mod===i.mod&&k.id===i.parent):null;
+ if(i.group)i.text='<p>Six AI-generated images for this question. Click any photo to see it up close.</p>';}
+let DIR=new THREE.Vector3(-Math.cos(0.1745),-Math.sin(0.1745),0);
+let FULL={y:[-29.9,-17.3],z:[0.5,7.9]};
+// Blender camera names for each module; their framing replaces the fallback areas once the model loads
+const CAMS={'core-module-1':'Camera_Core_Module_1','module-c':'Camera_Module_C','module-b':'Camera_Module_B','module-a':'Camera_Module_A','core-module-2':'Camera_Core_Module_2','module-d':'Camera_Module_D'};
+function camRect(c){
+ c.updateWorldMatrix(true,false);
+ const p=new THREE.Vector3().setFromMatrixPosition(c.matrixWorld),dir=c.getWorldDirection(new THREE.Vector3());
+ if(Math.abs(dir.x)>0.1)p.addScaledVector(dir,(18.4-p.x)/dir.x); // where the view centre meets the wall
+ const w=(c.right-c.left)/c.zoom,h=(c.top-c.bottom)/c.zoom;
+ return {y:[-p.z-w/2,-p.z+w/2],z:[p.y-h/2,p.y+h/2]};
+}
+
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.NoToneMapping;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050505);
+const pm=new THREE.PMREMGenerator(renderer);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+scene.environmentIntensity=0.35;
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.6));
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(30,14,-20);scene.add(key);
+const fill=new THREE.DirectionalLight(0xfff4e6,0.6);fill.position.set(30,4,-34);scene.add(fill);
+
+const cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,200);
+cam.position.set(40,4,24);cam.lookAt(0,4,24);
+// Blender (x,y,z) -> three (x,z,-y)
+const B=(x,y,z)=>new THREE.Vector3(x,z,-y);
+let view={cy:0,cz:0,h:1},target=null;
+const panelW=()=>document.getElementById('panel').classList.contains('wide')?Math.min(620,innerWidth*.46):400;
+function fit(r){
+ const aspect=innerWidth/innerHeight, w=r.y[1]-r.y[0], h=r.z[1]-r.z[0];
+ const narrow=innerWidth<=700, panel=document.getElementById('panel').classList.contains('open');
+ // leave room for the panel and the bottom bar
+ const usableW=narrow?1:(panel?Math.max(.45,1-panelW()/innerWidth):1);
+ const usableH=narrow&&panel?0.32:0.86;
+ let vh=Math.max(h/usableH,(w/usableW)/aspect);
+ let cy=(r.z[0]+r.z[1])/2, cz=-(r.y[0]+r.y[1])/2;
+ const vw=vh*aspect;
+ if(!narrow&&panel) cz-= (vw*(1-usableW))/2;          // shift so the module sits left of the panel
+ if(narrow&&panel) cy-= vh*0.25;                       // module above the bottom sheet
+ else cy-= vh*0.03;
+ return {cy,cz,h:vh};
+}
+function apply(){
+ const a=innerWidth/innerHeight;
+ cam.top=view.h/2;cam.bottom=-view.h/2;cam.left=-view.h*a/2;cam.right=view.h*a/2;
+ const tg=new THREE.Vector3(18.4,view.cy,view.cz);cam.position.copy(tg).addScaledVector(DIR,-30);cam.lookAt(tg);cam.updateProjectionMatrix();
+}
+
+// hit areas and hover outlines
+const hits=[];
+for(const m of MODS){
+ const w=m.y[1]-m.y[0],h=m.z[1]-m.z[0];
+ const g=new THREE.PlaneGeometry(w,h);
+ const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xedd69e,transparent:true,opacity:0,depthWrite:false}));
+ mesh.rotation.y=Math.PI/2;
+ // raised 0.153 so the outline lines up with the wall when seen from the 10 degree tilted camera
+ mesh.position.copy(B(19.3,(m.y[0]+m.y[1])/2,(m.z[0]+m.z[1])/2+.153));
+ mesh.renderOrder=10;mesh.userData.m=m;
+ const edge=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xedd69e,transparent:true,opacity:0}));
+ mesh.add(edge);m.mesh=mesh;m.edge=edge;
+ scene.add(mesh);hits.push(mesh);
+}
+
+// opened image: it moves in front of a dark veil. The view is flat, so moving toward the camera does not change its size or place.
+const veil=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x050505,transparent:true,opacity:0,depthWrite:false}));
+veil.rotation.y=Math.PI/2;veil.position.set(22,4,24);veil.visible=false;veil.renderOrder=20;scene.add(veil);
+let front=[];
+function setFront(objs){
+ for(const o of front)o.position.copy(o.userData.home);
+ front=objs;
+ for(const o of front)o.position.copy(o.userData.home).addScaledVector(DIR,-5);
+}
+function rectOf(objs,pad){
+ const b=new THREE.Box3();for(const o of objs)b.expandByObject(o);
+ return {y:[-b.max.z-pad,-b.min.z+pad],z:[b.min.y-pad,b.max.y+pad]};
+}
+const wall={}; // everything placed directly in the model, by name
+// sharp print of an area, laid over the poster the first time it is opened
+function sharpen(o,x){
+ if(!o.img||o.sharp)return;
+ const base=wall[POSTERS[o.on].name];if(!base)return;
+ const r=pxRect(o),src=base.isMesh?base:base.children.find(c=>c.isMesh);
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(r.y[1]-r.y[0],r.z[1]-r.z[0]),src.material.clone());
+ mesh.rotation.y=Math.PI/2;mesh.position.copy(B(x,(r.y[0]+r.y[1])/2,(r.z[0]+r.z[1])/2));
+ mesh.userData.home=mesh.position.clone();mesh.visible=false;scene.add(mesh);o.sharp=mesh;
+ new THREE.TextureLoader().load('zoom/'+o.img+'.jpg',tex=>{
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  mesh.material.map=tex;mesh.material.needsUpdate=true;mesh.visible=true;
+ },undefined,()=>console.warn('sharp print did not load:',o.img));
+}
+// Module B bulbs: warm glass, light on the poster and a soft halo
+const halos=[];
+function setupBulbs(root){
+ const cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d'),gr=c.createRadialGradient(128,128,0,128,128,128);
+ gr.addColorStop(0,'rgba(255,170,80,1)');gr.addColorStop(.25,'rgba(255,130,40,.5)');gr.addColorStop(.6,'rgba(200,80,15,.13)');gr.addColorStop(1,'rgba(120,40,0,0)');
+ c.fillStyle=gr;c.fillRect(0,0,256,256);const glow=new THREE.CanvasTexture(cv);glow.colorSpace=THREE.SRGBColorSpace;
+ const glass=new THREE.ShaderMaterial({
+  vertexShader:'varying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec3 n;void main(){float f=clamp(normalize(n).z,0.,1.);vec3 c=mix(vec3(.62,.2,.03),vec3(1.,.55,.16),smoothstep(0.,.6,f));c=mix(c,vec3(1.,.9,.66),smoothstep(.55,1.,f));gl_FragColor=vec4(c,1.);}'});
+ for(const n of [1,2]){
+  const b=root.getObjectByName('Light_B_'+n);if(!b)continue;
+  b.traverse(o=>{if(!o.isMesh)return;
+   if(/Dome/.test(o.name))o.material=glass;
+   else if(/Bulb_Base/.test(o.name)){o.material=o.material.clone();o.material.color.set(0x7a5a3c);}
+   else if(/Porcelain/.test(o.material.name)){o.material=o.material.clone();o.material.color.set(0x3d2c20);o.material.roughness=.5;}});
+  b.updateWorldMatrix(true,true);const p=b.getWorldPosition(new THREE.Vector3()),q=b.getWorldQuaternion(new THREE.Quaternion()).invert();
+  // the view looks slightly down, so lift each part by its depth to keep it centred in the printed circle
+  for(const o of b.children){const d=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).x-p.x;if(d>0)o.position.add(new THREE.Vector3(0,d*-DIR.y/Math.abs(DIR.x),0).applyQuaternion(q));}
+  const h=new THREE.Group();h.name='Halo_B_'+n;h.position.copy(p);
+  const disc=(size,x,op)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshBasicMaterial({map:glow,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.y=Math.PI/2;m.position.x=x;m.userData.op=op;h.add(m);halos.push(m);return m;};
+  disc(1.15,.004,.75);
+  const front=disc(.5,0,.45);front.position.addScaledVector(DIR,-.55);
+  const l=new THREE.PointLight(0xff7a22,.35,2.2,2);l.position.set(.42,.07,0);h.add(l);
+  root.add(h);
+ }
+}
+// iPad plays the game's opening screen; laptop scrolls slowly through the Drink Atlas site
+const screens={};
+function setupScreens(root){
+ const show=(name,tex)=>{const o=root.getObjectByName(name);if(!o)return;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  o.traverse(m=>{if(m.isMesh)m.material=new THREE.MeshBasicMaterial({map:tex});});};
+ const img=new Image();img.onload=()=>{
+  const c=document.createElement('canvas');c.width=1180;c.height=887;const g=c.getContext('2d');
+  // the GG letters in cyan and pink, for the glitch
+  const X=470,Y=250,W=250,H=158,tint=rgb=>{const k=document.createElement('canvas');k.width=W;k.height=H;const q=k.getContext('2d');q.drawImage(img,X,Y,W,H,0,0,W,H);
+   const d=q.getImageData(0,0,W,H);for(let p=0;p<d.data.length;p+=4){const dark=Math.max(0,Math.min(1,(228-d.data[p])/204));d.data[p]=rgb[0];d.data[p+1]=rgb[1];d.data[p+2]=rgb[2];d.data[p+3]=dark*255;}q.putImageData(d,0,0);return k;};
+  const a=tint([0,183,255]),b=tint([255,42,109]),tex=new THREE.CanvasTexture(c);tex.flipY=false;
+  let was=-1;
+  const slice=(k,dx,dy,y0,y1)=>{g.save();g.beginPath();g.rect(X-40,Y+dy+H*y0,W+80,H*(y1-y0));g.clip();g.globalCompositeOperation='multiply';g.drawImage(k,X+dx,Y+dy);g.restore();};
+  screens.ipad=s=>{const u=s%4.2/4.2,step=u<.86?0:u<.88?0:u<.91?1:u<.94?2:0;if(step===was)return;was=step;
+   g.drawImage(img,0,0);
+   if(step===1){slice(a,-11,2,.2,.45);slice(b,9,-2,.5,.75);}
+   if(step===2){slice(a,8,0,.6,.9);slice(b,-6,0,.05,.3);}
+   tex.needsUpdate=true;};
+  screens.ipad(0);show('iPad_Air_13_Screen',tex);
+ };img.src='zoom/ipad.jpg';
+ new THREE.TextureLoader().load('zoom/laptop.jpg',tex=>{
+  tex.flipY=false;const part=900/2240;tex.repeat.set(1,part);tex.offset.set(0,0);
+  const ease=x=>x*x*(3-2*x),far=(1600-900)/2240;
+  // hold on the title, scroll down to the room, hold, scroll back
+  screens.laptop=s=>{const u=s%26;tex.offset.y=far*(u<6?0:u<12?ease((u-6)/6):u<20?1:ease(1-(u-20)/6));};
+  show('XPS_Screen',tex);
+ });
+}
+function setupItems(root){
+ const found={posters:{},photos:[],labels:{}};
+ for(const o of [...root.children]){
+  o.userData.home=o.position.clone();
+  let k;
+  if(/^Poster_/.test(o.name))found.posters[o.name]=o;
+  else if(k=/^Photo_G(\d)_(\d)/.exec(o.name))found.photos.push([+k[1],+k[2],o]);
+  else if(k=/^Label_G(\d)/.exec(o.name))found.labels[k[1]]=o;
+  wall[o.name]=o;
+ }
+ for(const i of ITEMS){
+  if(i.mod){
+   if(i.objects)i.objs=root.children.filter(o=>i.objects.test(o.name));
+   else i.objs=root.children.filter(o=>o.name===POSTERS[i.on].name||(i.near&&i.near.test(o.name)));
+  }else if(i.poster){if(found.posters[i.poster])i.objs=[found.posters[i.poster]];}
+  else{
+   i.photos=found.photos.filter(p=>p[0]===i.group).sort((a,b)=>a[1]-b[1]).map(p=>p[2]);
+   i.objs=[...i.photos];if(found.labels[i.group])i.objs.push(found.labels[i.group]);
+  }
+  if(!i.objs.length){console.warn('missing on the wall:',i.id);continue;}
+  const r=i.area||(i.px?pxRect(i):rectOf(i.objs,.02));
+  i.view=i.view||(i.px?{y:[r.y[0]-i.pad,r.y[1]+i.pad],z:[r.z[0]-i.pad,r.z[1]+i.pad]}:rectOf(i.objs,i.pad||(i.group?.05:.06)));i.photoViews=i.photos.map(o=>rectOf([o],.015));
+  const g=new THREE.PlaneGeometry(r.y[1]-r.y[0],r.z[1]-r.z[0]);
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xedd69e,transparent:true,opacity:0,depthWrite:false}));
+  mesh.rotation.y=Math.PI/2;
+  const x=19.4+(i.lift||0);
+  mesh.position.copy(B(x,(r.y[0]+r.y[1])/2,(r.z[0]+r.z[1])/2+(x-18.43)*.1763)); // raised to line up from the tilted camera
+  mesh.renderOrder=11;mesh.userData.item=i;
+  i.mesh=mesh;i.edge=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xb8862b,transparent:true,opacity:0}));
+  mesh.add(i.edge);scene.add(mesh);hits.push(mesh);
+ }
+}
+
+// flip book
+const C=[1.12575,1.13795,-1.14668,-1.13795,-1.12575];
+const hinges=[];let flip=0,flipTo=0;
+function setFlip(f){hinges.forEach((h,i)=>{if(!h)return;const n=i+1;h.rotation.set(0,1.13446-2.26893*Math.min(Math.max(f-(5-n),0),1)-C[i],0);});}
+
+const bar=document.querySelector('#bar i'),pct=document.getElementById('pct');
+const MODEL=/^(localhost|127\.0\.0\.1|[\w-]+\.github\.io)$/.test(location.hostname)?'atrium.glb':'/_blob/08be521e322e299005e37ab4d80bd76d';
+new GLTFLoader().load(MODEL,g=>{
+ scene.add(g.scene);
+ g.scene.traverse(o=>{
+  const k=/^Hinge_(\d)$/.exec(o.name);if(k)hinges[+k[1]-1]=o;
+  if(o.isMesh&&o.material){const mm=o.material;if(mm.map)mm.map.anisotropy=renderer.capabilities.getMaxAnisotropy();}
+ });
+ setFlip(0);
+ const byName=n=>g.cameras.find(c=>c.name===n)||g.scene.getObjectByName(n);
+ const el=byName('Camera_Elevation');
+ if(el&&el.isOrthographicCamera){FULL=camRect(el);el.getWorldDirection(DIR);}
+ for(const m of MODS){
+  const c=byName(CAMS[m.id]);if(!c||!c.isOrthographicCamera){m.view={y:m.y,z:m.z};continue;}
+  // keep the camera's centre and height; trim its 16:9 width to the module so narrow modules fill the screen
+  const r=camRect(c),cy=(r.y[0]+r.y[1])/2,w=Math.min(r.y[1]-r.y[0],(m.y[1]-m.y[0])*1.15);
+  m.view={y:[cy-w/2,cy+w/2],z:r.z};
+ }
+ setupBulbs(g.scene);setupScreens(g.scene);setupItems(g.scene);
+ for(const m of MODS)if(m.fixed)m.view=m.fixed;
+ document.getElementById('load').classList.add('done');
+ route();
+},e=>{const mb=(e.loaded/1048576).toFixed(1);pct.textContent=e.total?`${mb} of ${(e.total/1048576).toFixed(1)} MB`:`${mb} MB`;if(e.total)bar.style.width=(100*e.loaded/e.total)+'%';},
+err=>{pct.textContent='The model could not load. Please refresh the page.';console.error(err);});
+
+// UI
+const nav=document.getElementById('nav'),panel=document.getElementById('panel'),body=document.getElementById('body'),back=document.getElementById('back'),tip=document.getElementById('tip');
+nav.innerHTML=`<button data-id="">Full view</button>`+MODS.map(m=>`<button data-id="${m.id}">${m.short}</button>`).join('');
+let current=null,item=null,photo=0,hover=null,hoverItem=null;
+const currentView=()=>photo?item.photoViews[photo-1]:item?item.view:current?(current.view||current):FULL;
+function show(m,i,p){
+ current=m;item=i;photo=p;
+ if(m&&m.img)sharpen(m,18.43);
+ if(i)sharpen(i,18.432);
+ setFront(p?[i.photos[p-1]]:i?[...i.objs,...(i.sharp?[i.sharp]:[])]:[]);
+ const fan=wall.Fan_HT900;if(fan)fan.visible=!(m&&m.id==='module-d'); // the fan stands in front of the map
+ const key=(i||m||{}).key;panel.classList.toggle('wide',!!key);
+ const keys=key?key.map(k=>`<img class="keyimg" src="zoom/${k}.jpg" alt="${(i||m).keyAlt}">`).join(''):'';
+ const flipBar=`<div class="flip"><button id="prev">Previous page</button><span id="pg"></span><button id="next">Next page</button></div>`;
+ if(i){
+  const n=i.photos.length;
+  body.innerHTML=`<p class="k">${m.short}</p><h2>${i.title}</h2>`+
+   (p?`<div class="step"><button data-go="${i.path}">Show all ${n} photos</button></div><div class="flip"><button data-go="${i.path}/${(p+n-2)%n+1}">Previous</button><span>Photo ${p} of ${n}</span><button data-go="${i.path}/${p%n+1}">Next</button></div><p>Made with ${['ChatGPT','Midjourney','Krea'][Math.floor((p-1)/2)]}.</p>`
+     :`<div class="step"><button data-go="${i.up?i.up.path:m.id}">Back to ${i.up?i.up.title:m.short}</button></div>${i.flip?flipBar:''}${i.text}${i.kids.length?`<div class="items">${i.kids.map(k=>`<button data-go="${k.path}">${k.title}</button>`).join('')}</div>`:''}${keys}`)+(i.mod&&(!i.text||i.flip||i.kids.length)?'':``);
+  panel.classList.add('open');back.hidden=false;
+ }else if(m){
+  const mine=ITEMS.filter(x=>x.m===m&&x.view&&!x.up);
+  const list=mine.length?`<div class="items">${mine.map(x=>`<button data-go="${x.path}">${x.title}${x.group?`<b>${x.photos.length} photos</b>`:''}</button>`).join('')}</div>`:'';
+  body.innerHTML=`<p class="k">${m.short}</p><h2>${m.title}</h2>${m.flip?flipBar:''}${m.script?m.text+keys:keys+m.text}${list}${m.script?'':``}`;
+  panel.classList.add('open');back.hidden=false;
+ }else{panel.classList.remove('open');back.hidden=true;}
+ if(document.getElementById('pg')){
+  document.getElementById('prev').onclick=()=>turn(-1);
+  document.getElementById('next').onclick=()=>turn(1);turn(0);
+ }
+ panel.scrollTop=0;
+ for(const b of nav.children)b.setAttribute('aria-current',String((b.dataset.id||null)===(m?m.id:null)));
+ target=fit(currentView());
+}
+function turn(d){flipTo=Math.min(5,Math.max(0,Math.round(flipTo)+d));const pg=document.getElementById('pg');if(pg)pg.textContent=`Spread ${flipTo+1} of 6`;}
+// path is "module", "module/image" or "module/category/photo number"
+function go(path){
+ const [mid,iid,pn]=(path||'').split('/');
+ const m=MODS.find(x=>x.id===mid)||null;
+ const i=m&&iid?ITEMS.find(x=>x.m===m&&x.id===iid&&x.view)||null:null;
+ const p=i&&i.photos[+pn-1]?+pn:0;
+ const clean=m?m.id+(i?'/'+i.id+(p?'/'+p:''):''):'';
+ const tag=clean.replace(/\//g,'--');
+ if(location.hash.slice(1)!==tag)history.replaceState(null,'',tag?'#'+tag:location.pathname+location.search);
+ show(m,i,p);
+}
+function up(){go(photo?item.path:item?(item.up?item.up.path:item.m.id):'');}
+function route(){go(location.hash.slice(1).replace(/--/g,'/'));}
+body.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go);});
+addEventListener('hashchange',route);
+nav.onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.id);};
+back.onclick=()=>go('');
+document.getElementById('close').onclick=up;
+addEventListener('keydown',e=>{if(film.open)return;if(e.key==='Escape')up();
+ if(photo&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const n=item.photos.length;go(item.path+'/'+(e.key==='ArrowRight'?photo%n+1:(photo+n-2)%n+1));}
+ if(current&&current.flip){if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1);}});
+
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+// what is under the pointer: {path, label, m, i}. While an image is open, only its own photos respond; anywhere else steps back.
+const ipad=()=>current&&current.id==='module-c'&&(!item||item.id==='ipad-and-game')&&wall.iPad_Air_13_Body&&ray.intersectObject(wall.iPad_Air_13_Body,true).length>0;
+// the laptop plays the demo video, only once Module B is open
+const laptop=()=>{if(item||!current||current.id!=='module-b')return false;let o=wall.XPS_Screen||scene.getObjectByName('XPS_Screen');if(!o)return false;while(o.parent&&o.parent.parent&&o.parent.parent!==scene)o=o.parent;return ray.intersectObject(o,true).length>0;};
+const film=document.getElementById('film'),filmv=document.getElementById('filmv');
+function playFilm(){if(!filmv.src)filmv.src=FILM;tip.style.opacity=0;film.showModal();filmv.play().catch(()=>{});}
+film.addEventListener('close',()=>filmv.pause());
+film.addEventListener('click',e=>{if(e.target===film)film.close();});
+document.getElementById('filmclose').onclick=()=>film.close();
+body.addEventListener('click',e=>{if(e.target.closest('[data-film]'))playFilm();});
+function play(){const a=document.createElement('a');a.href=GAME;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+function pick(x,y){
+ ptr.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ptr,cam);
+ if(laptop())return {film:true,label:'Drink Atlas: watch the demo',m:MODS.find(m=>m.id==='module-b'),i:{}};
+ if(ipad())return {play:true,label:'Play GG: Glitch Game (opens a new tab)',m:current,i:ITEMS.find(x=>x.id==='ipad-and-game')};
+ if(item){
+  if(photo)return null;
+  const kid=item.kids.find(k=>k.mesh&&ray.intersectObject(k.mesh,false).length);if(kid)return {path:kid.path,label:kid.title,m:kid.m,i:kid};
+  const k=item.photos.findIndex(o=>ray.intersectObject(o,true).length);
+  return k<0?null:{path:item.path+'/'+(k+1),label:`Photo ${k+1}: zoom in`,m:item.m,i:item};
+ }
+ // the parts of a module respond only once it is open
+ const h=ray.intersectObjects(hits,false).find(h=>{const i=h.object.userData.item;return !i||(i.m===current&&!i.up);});if(!h)return null;
+ const {m,item:i}=h.object.userData;
+ return i?{path:i.path,label:i.title,m:i.m,i}:{path:m.id,label:`${m.short}: ${m.title}`,m,i:null};
+}
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||down){return;}
+ const t=pick(e.clientX,e.clientY);hover=t&&!t.i?t.m:null;hoverItem=t&&!item?t.i:null;
+ renderer.domElement.style.cursor=t||(item&&item.flip&&onFlip(e.clientX,e.clientY))?'pointer':item?'zoom-out':'default';
+ if(t&&(t.i||t.m!==current)){tip.textContent=t.label;tip.style.left=e.clientX+'px';tip.style.top=e.clientY+'px';tip.style.opacity=1;}else tip.style.opacity=0;
+});
+renderer.domElement.addEventListener('pointerleave',()=>{hover=hoverItem=null;tip.style.opacity=0;});
+// where a screen point falls on the wall: {y,z} in wall feet
+const at=(x,y,v=view)=>({y:-v.cz+(x/innerWidth-.5)*v.h*innerWidth/innerHeight,z:v.cy+(.5-y/innerHeight)*v.h});
+function onFlip(x,y){const p=at(x,y),v=item.view;return p.y>v.y[0]&&p.y<v.y[1]&&p.z>v.z[0]-.1&&p.z<v.z[1];}
+// zoom by f around a screen point, staying near what is open
+function zoom(f,x,y){
+ if(!current||!target)return;
+ const b=fit(currentView()),h=Math.min(b.h,Math.max(b.h*.1,target.h*f)),k=h/target.h;
+ const p=at(x,y,target);
+ target={h,cy:p.z+(target.cy-p.z)*k,cz:-p.y+(target.cz+p.y)*k};keep(b);
+}
+function keep(b){
+ const s=1-target.h/b.h,a=innerWidth/innerHeight; // at full size it sits centred; closer in it can move anywhere inside
+ target.cy=Math.min(b.cy+b.h*.5*s,Math.max(b.cy-b.h*.5*s,target.cy));
+ target.cz=Math.min(b.cz+b.h*a*.5*s,Math.max(b.cz-b.h*a*.5*s,target.cz));
+}
+const cv=renderer.domElement,touches=new Map();
+let down=null,moved=false,gap=0;
+let out=0,lastWheel=0,resting=0;
+// scrolling out when the image is already at its full size goes back one step
+function scrollOut(e){
+ const now=performance.now(),atFull=target.h>=fit(currentView()).h*.98;
+ if(now-lastWheel>400)out=0;
+ lastWheel=now;
+ if(now<resting){resting=Math.max(resting,Math.min(now+180,resting+60));return true;} // one step for each scroll gesture
+ if(e.deltaY<=0||!atFull){out=0;return false;}
+ out+=Math.min(120,Math.abs(e.deltaY)*(e.deltaMode?30:1));
+ if(out>=90){out=0;resting=now+650;up();}
+ return true;
+}
+cv.addEventListener('wheel',e=>{if(!current||!target)return;e.preventDefault();if(scrollOut(e)||(item&&item.flip))return;tip.style.opacity=0;zoom(Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.002),e.clientX,e.clientY);},{passive:false});
+cv.addEventListener('pointerdown',e=>{
+ cv.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);
+ if(touches.size===1){down=[e.clientX,e.clientY];moved=false;down.flip=flipTo;}
+ else{moved=true;const [p,q]=[...touches.values()];gap=Math.hypot(p[0]-q[0],p[1]-q[1]);}
+});
+cv.addEventListener('pointermove',e=>{
+ if(!down||!touches.has(e.pointerId))return;
+ const last=touches.get(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);
+ if(touches.size>1){const [p,q]=[...touches.values()],g=Math.hypot(p[0]-q[0],p[1]-q[1]);if(g>0&&gap>0&&!(item&&item.flip))zoom(gap/g,(p[0]+q[0])/2,(p[1]+q[1])/2);if(down.gap===undefined){down.gap=gap;down.full=target.h>=fit(currentView()).h*.98;}down.pinch=g/down.gap;gap=g;return;}
+ if(!moved&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<=8)return;
+ moved=true;tip.style.opacity=0;if(!current)return;
+ if(item&&item.flip){flipTo=Math.min(5,Math.max(0,down.flip+Math.max(-1,Math.min(1,(down[0]-e.clientX)/Math.min(320,innerWidth*.35)))));return;}
+ cv.style.cursor='grabbing';
+ const u=view.h/innerHeight;target={...target,cy:target.cy+(e.clientY-last[1])*u,cz:target.cz+(e.clientX-last[0])*u};keep(fit(currentView()));
+});
+function release(e,click){
+ if(!touches.delete(e.pointerId)||touches.size)return;
+ const d=down;down=null;cv.style.cursor='default';if(!d)return;
+ if(moved){
+  if(current&&d.full&&d.pinch<.75){up();return;} // pinching in at full size goes back
+  if(item&&item.flip){const by=flipTo-d.flip;flipTo=d.flip;turn(by>.2?1:by<-.2?-1:0);}
+  return;
+ }
+ if(!click)return;
+ tip.style.opacity=0;
+ if(item&&item.flip&&onFlip(e.clientX,e.clientY)){turn(at(e.clientX,e.clientY).y>-28.76?1:-1);return;}
+ const t=pick(e.clientX,e.clientY);hover=hoverItem=null;
+ if(t&&t.film)playFilm();else if(t&&t.play)play();else if(t&&t.path!==(current&&current.id))go(t.path);else if(current&&(!t||item))up();
+}
+cv.addEventListener('pointerup',e=>release(e,true));
+cv.addEventListener('pointercancel',e=>release(e,false));
+
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);target=fit(currentView());});
+renderer.setSize(innerWidth,innerHeight);
+view=fit(FULL);apply();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||location.search.includes('still');
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),0.05),k=reduce?1:1-Math.exp(-dt*6);
+ if(target){view.cy+=(target.cy-view.cy)*k;view.cz+=(target.cz-view.cz)*k;view.h+=(target.h-view.h)*k;apply();}
+ flip+=(flipTo-flip)*(reduce?1:1-Math.exp(-dt*5));setFlip(flip);
+ for(const m of MODS){const on=(m===hover&&m!==current);m.mesh.material.opacity+=((on?0.08:0)-m.mesh.material.opacity)*0.25;m.edge.material.opacity+=((on||(m===current&&!item)?0.9:0)-m.edge.material.opacity)*0.25;}
+ for(const i of ITEMS){if(!i.mesh)continue;const on=i===hoverItem&&!item;i.mesh.material.opacity+=((on?0.12:0)-i.mesh.material.opacity)*0.25;i.edge.material.opacity+=((on?1:0)-i.edge.material.opacity)*0.25;}
+ if(!reduce){const s=performance.now()/1000;if(screens.ipad)screens.ipad(s);if(screens.laptop)screens.laptop(s);}
+ if(!reduce){const s=1+.07*Math.sin(performance.now()/1400);for(const h of halos)h.material.opacity=h.userData.op*s;}
+ veil.material.opacity+=((item?0.86:0)-veil.material.opacity)*(reduce?1:1-Math.exp(-dt*7));veil.visible=veil.material.opacity>0.004;
+ renderer.render(scene,cam);
+});
+</script>
+</body>
+</html>
