@@ -46,6 +46,7 @@ button.play{border:0}
 #film::backdrop{background:rgba(0,0,0,.82)}
 #film video{display:block;height:min(88vh,calc(94vw*16/9));aspect-ratio:9/16;background:#000}
 #film button{position:absolute;top:12px;right:12px;z-index:1;background:rgba(20,19,18,.85)}
+.script{border-top:1px solid var(--line);padding-top:16px;margin-top:4px}
 .items{display:grid;gap:8px;margin:0 0 18px}
 .items button{text-align:left;border-radius:10px;white-space:normal;line-height:1.25;padding:8px 14px}
 .items b{display:block;color:var(--dim);font:500 13px/1.2 "Archivo Narrow",sans-serif;margin:4px 0 0}
@@ -366,9 +367,12 @@ err=>{pct.textContent='The model could not load. Please refresh the page.';conso
 // UI
 const nav=document.getElementById('nav'),panel=document.getElementById('panel'),body=document.getElementById('body'),back=document.getElementById('back'),tip=document.getElementById('tip');
 nav.innerHTML=`<button data-id="">Full view</button>`+MODS.map(m=>`<button data-id="${m.id}">${m.short}</button>`).join('');
-let current=null,item=null,photo=0,hover=null,hoverItem=null;
+let opened=0,current=null,item=null,photo=0,hover=null,hoverItem=null;
 const currentView=()=>photo?item.photoViews[photo-1]:item?item.view:current?(current.view||current):FULL;
 function show(m,i,p){
+ const samePart=i&&i===item&&p&&photo;if(m!==current)opened=performance.now();
+ // the module's script, without its buttons, stays beside every image
+ const script=m?`<div class="script">${m.text.split('<button class="play"')[0]}</div>`:'';
  current=m;item=i;photo=p;
  if(m&&m.img)sharpen(m,18.43);
  if(i)sharpen(i,18.432);
@@ -380,20 +384,20 @@ function show(m,i,p){
  if(i){
   const n=i.photos.length;
   body.innerHTML=`<p class="k">${m.short}</p><h2>${i.title}</h2>`+
-   (p?`<div class="step"><button data-go="${i.path}">Show all ${n} photos</button></div><div class="flip"><button data-go="${i.path}/${(p+n-2)%n+1}">Previous</button><span>Photo ${p} of ${n}</span><button data-go="${i.path}/${p%n+1}">Next</button></div><p>Made with ${['ChatGPT','Midjourney','Krea'][Math.floor((p-1)/2)]}.</p>`
-     :`<div class="step"><button data-go="${i.up?i.up.path:m.id}">Back to ${i.up?i.up.title:m.short}</button></div>${i.flip?flipBar:''}${i.text}${i.kids.length?`<div class="items">${i.kids.map(k=>`<button data-go="${k.path}">${k.title}</button>`).join('')}</div>`:''}${keys}`)+(i.mod&&(!i.text||i.flip||i.kids.length)?'':``);
+   (p?`<div class="step"><button data-go="${i.path}">Show all ${n} photos</button></div><div class="flip"><button data-go="${i.path}/${(p+n-2)%n+1}">Previous</button><span>Photo ${p} of ${n}</span><button data-go="${i.path}/${p%n+1}">Next</button></div><p>Made with ${['ChatGPT','Midjourney','Krea'][Math.floor((p-1)/2)]}.</p>${script}`
+     :`<div class="step"><button data-go="${i.up?i.up.path:m.id}">Back to ${i.up?i.up.title:m.short}</button></div>${i.flip?flipBar:''}${i.text}${i.kids.length?`<div class="items">${i.kids.map(k=>`<button data-go="${k.path}">${k.title}</button>`).join('')}</div>`:''}${script}${keys}`);
   panel.classList.add('open');back.hidden=false;
  }else if(m){
   const mine=ITEMS.filter(x=>x.m===m&&x.view&&!x.up);
   const list=mine.length?`<div class="items">${mine.map(x=>`<button data-go="${x.path}">${x.title}${x.group?`<b>${x.photos.length} photos</b>`:''}</button>`).join('')}</div>`:'';
-  body.innerHTML=`<p class="k">${m.short}</p><h2>${m.title}</h2>${m.flip?flipBar:''}${m.script?m.text+keys:keys+m.text}${list}${m.script?'':``}`;
+  body.innerHTML=`<p class="k">${m.short}</p><h2>${m.title}</h2>${m.flip?flipBar:''}${m.script?m.text+keys:keys+m.text}${list}`;
   panel.classList.add('open');back.hidden=false;
  }else{panel.classList.remove('open');back.hidden=true;}
  if(document.getElementById('pg')){
   document.getElementById('prev').onclick=()=>turn(-1);
   document.getElementById('next').onclick=()=>turn(1);turn(0);
  }
- panel.scrollTop=0;
+ if(!samePart)panel.scrollTop=0;
  for(const b of nav.children)b.setAttribute('aria-current',String((b.dataset.id||null)===(m?m.id:null)));
  target=fit(currentView());
 }
@@ -424,9 +428,9 @@ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
 // what is under the pointer: {path, label, m, i}. While an image is open, only its own photos respond; anywhere else steps back.
 const ipad=()=>current&&current.id==='module-c'&&(!item||item.id==='ipad-and-game')&&wall.iPad_Air_13_Body&&ray.intersectObject(wall.iPad_Air_13_Body,true).length>0;
 // the laptop plays the demo video, only once Module B is open
-const laptop=()=>{if(item||!current||current.id!=='module-b')return false;let o=wall.XPS_Screen||scene.getObjectByName('XPS_Screen');if(!o)return false;while(o.parent&&o.parent.parent&&o.parent.parent!==scene)o=o.parent;return ray.intersectObject(o,true).length>0;};
+const laptop=()=>{if(item||!current||current.id!=='module-b'||performance.now()-opened<1200)return false;let o=wall.XPS_Screen||scene.getObjectByName('XPS_Screen');if(!o)return false;while(o.parent&&o.parent.parent&&o.parent.parent!==scene)o=o.parent;return ray.intersectObject(o,true).length>0;};
 const film=document.getElementById('film'),filmv=document.getElementById('filmv');
-function playFilm(){if(!filmv.src)filmv.src=FILM;tip.style.opacity=0;film.showModal();filmv.play().catch(()=>{});}
+function playFilm(){if(!filmv.src)filmv.src=FILM;tip.style.opacity=0;filmv.currentTime=0;if(!film.open)film.showModal();filmv.play().catch(()=>{});}
 film.addEventListener('close',()=>filmv.pause());
 film.addEventListener('click',e=>{if(e.target===film)film.close();});
 document.getElementById('filmclose').onclick=()=>film.close();
